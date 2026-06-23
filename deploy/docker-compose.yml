@@ -1,0 +1,81 @@
+version: "3.9"
+
+services:
+  otterlake-socket-proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    container_name: otterlake-socket-proxy
+    restart: unless-stopped
+    privileged: true
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      CONTAINERS: "1"
+      EVENTS: "1"
+      NETWORKS: "1"
+      POST: "0"
+    ports:
+      - "127.0.0.1:2375:2375"
+
+  otterlake:
+    image: ghcr.io/${IMAGE_OWNER}/otterlake:${IMAGE_TAG:-latest}
+    container_name: otterlake
+    restart: unless-stopped
+    stop_signal: SIGTERM
+    stop_grace_period: 90s
+    network_mode: host
+    tty: true
+    stdin_open: true
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      RECOVERY_SECRET: "${RECOVERY_SECRET}"
+      INITIAL_RECOVERY_SECRET: "${RECOVERY_SECRET}"
+      LINODE_IP: "${VPS_PUBLIC_IP}"
+      BOOTSTRAP_PORT: "${BOOTSTRAP_PORT:-8443}"
+      WG_CLIENT_IP: "${WG_CLIENT_IP:-10.201.0.2}"
+      SERVER_WG_IP: "${SERVER_WG_IP:-10.201.0.1}"
+      GAMES_NETWORK_NAME: "${GAMES_NETWORK_NAME:-games-net}"
+      GAMES_BRIDGE_NAME: "${GAMES_BRIDGE_NAME:-gamesbr0}"
+      GAMES_SUBNET: "${GAMES_SUBNET:-10.10.0.0/24}"
+      GAMES_GATEWAY_IP: "${GAMES_GATEWAY_IP:-10.10.0.1}"
+      ENABLE_LOCAL_OUTPUT_DNAT: "true"
+      DOCKER_HOST: "tcp://127.0.0.1:2375"
+      LINODE_TLS_CA_CERT: "${VPS_TLS_CA_CERT:-/opt/otterlake/vps_tls.crt}"
+      REMOTE_HEALTH_CHECK_SECONDS: "${REMOTE_HEALTH_CHECK_SECONDS:-300}"
+      REMOTE_RECOVERY_CHECK_SECONDS: "${REMOTE_RECOVERY_CHECK_SECONDS:-300}"
+      REMOTE_FAILURE_THRESHOLD: "${REMOTE_FAILURE_THRESHOLD:-2}"
+      STARTUP_GRACE_SECONDS: "180"
+      SECRET_ROTATE_ONLY_WHEN_HEALTHY: "true"
+      BACKUP_AFTER_SECRET_ROTATION: "true"
+      STARTUP_PREFLIGHT_ENABLED: "true"
+      EVENT_RECONCILE: "${EVENT_RECONCILE:-true}"
+      RECONCILE_SECONDS: "${RECONCILE_SECONDS:-0}"
+      CONTROL_ROTATION_CHECK_SECONDS: "3600"
+      ROTATE_CONTROL_SECRET_WHEN_DUE: "true"
+      ROTATE_RECOVERY_SECRET_AFTER_RECOVERY: "true"
+      RECOVERY_REPAIR_MODE: "safe"
+      TRACKER_ENABLED: "${TRACKER_ENABLED:-true}"
+      PUBLIC_TRACKER_LOG_MODE: "${PUBLIC_TRACKER_LOG_MODE:-full}"
+      LAN_TRACKER_ENABLED: "${LAN_TRACKER_ENABLED:-true}"
+      LAN_TRACKER_LOG_MODE: "${LAN_TRACKER_LOG_MODE:-masked}"
+      TRACKER_EVENT_LISTEN_PORT: "8543"
+      TRACKER_MAX_BODY_BYTES: "262144"
+      TRACKER_MAX_BATCH_EVENTS: "100"
+      TRACKER_TIME_WINDOW_SECONDS: "60"
+      TRACKER_NONCE_TTL_SECONDS: "300"
+      TRACKER_LOG_MAX_MB: "25"
+      TRACKER_LOG_KEEP_FILES: "10"
+      LAN_SUBNET_CIDR: "10.0.0.0/24"
+      GAMES_SUBNET_CIDR: "10.10.0.0/24"
+    volumes:
+      - otterlake_data:/opt/wireguard
+      - ${OTTERLAKE_LOGS:-/home/alec-adm/otterlake/logs}:/opt/wireguard/logs
+      - ${VPS_TLS_CA_CERT:-/opt/otterlake/vps_tls.crt}:${VPS_TLS_CA_CERT:-/opt/otterlake/vps_tls.crt}:ro
+    depends_on:
+      - otterlake-socket-proxy
+
+volumes:
+  otterlake_data:

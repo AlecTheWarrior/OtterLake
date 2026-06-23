@@ -1,0 +1,11 @@
+.env
+*.key
+*.crt
+state/
+logs/
+tmp/
+backups/
+control_secret.txt
+recovery_secret.txt
+client_private.key
+client_public.key
